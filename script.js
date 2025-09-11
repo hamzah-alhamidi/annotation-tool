@@ -1,5 +1,20 @@
 class AnnotationTool {
-    constructor() {
+    toggleGlobalEditMode() {
+        this.globalEditMode = !this.globalEditMode;
+        
+        // Clear current editing state when entering global edit mode
+        if (this.globalEditMode) {
+            this.editingAnnotation = null;
+        }
+        
+        // Update UI to reflect the mode change
+        this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
+        
+        // Redraw to update visual indicators
+        this.draw();
+    }
+
+    constructor(canvasId) {
         this.canvas = document.getElementById('annotationCanvas');
         this.ctx = this.canvas.getContext('2d');
         this.backgroundImage = document.getElementById('backgroundImage');
@@ -18,6 +33,7 @@ class AnnotationTool {
         
         this.selectedAnnotation = null;
         this.editingAnnotation = null;
+        this.globalEditMode = false; // New global edit mode
         
         // Drag and resize functionality
         this.isDragging = false;
@@ -64,6 +80,11 @@ class AnnotationTool {
         document.getElementById('editLabelBtn').addEventListener('click', () => this.updateAnnotation());
         document.getElementById('editInputBtn').addEventListener('click', () => this.updateAnnotation());
         document.getElementById('cancelEditBtn').addEventListener('click', () => this.clearEditMode());
+
+        // Edit mode toggle
+        document.getElementById('editModeToggle').addEventListener('change', (e) => {
+            this.toggleGlobalEditMode(e.target.checked);
+        });
     }
 
     loadImage(file) {
@@ -193,24 +214,49 @@ class AnnotationTool {
     handleMouseDown(e) {
         const pos = this.getMousePos(e);
         
-        // Check if we're clicking on an existing annotation for drag/resize
-        const clickedAnnotation = this.getAnnotationAtPoint(pos.x, pos.y);
-        
-        if (clickedAnnotation && this.editingAnnotation) {
-            // Check if clicking on resize handle
-            const resizeHandle = this.getResizeHandle(clickedAnnotation, pos.x, pos.y);
-            if (resizeHandle) {
-                this.startResize(clickedAnnotation, resizeHandle, pos.x, pos.y);
+        // In global edit mode, check for direct interaction with annotations
+        if (this.globalEditMode) {
+            const clickedAnnotation = this.getAnnotationAtPoint(pos.x, pos.y);
+            
+            if (clickedAnnotation) {
+                // Set this annotation as the editing target
+                this.setEditingAnnotation(clickedAnnotation.id);
+                
+                // Check if clicking on resize handle
+                const resizeHandle = this.getResizeHandle(clickedAnnotation, pos.x, pos.y);
+                if (resizeHandle) {
+                    this.startResize(clickedAnnotation, resizeHandle, pos.x, pos.y);
+                    return;
+                }
+                
+                // Start dragging
+                this.startDrag(clickedAnnotation, pos.x, pos.y);
                 return;
             }
-            
-            // Start dragging
-            this.startDrag(clickedAnnotation, pos.x, pos.y);
-            return;
         }
         
-        // Default drawing behavior
-        this.startDrawing(e);
+        // Check if we're in individual edit mode and clicking on the edited annotation
+        if (this.editingAnnotation && !this.globalEditMode) {
+            const clickedAnnotation = this.getAnnotationAtPoint(pos.x, pos.y);
+            
+            if (clickedAnnotation && clickedAnnotation.id === this.editingAnnotation) {
+                // Check if clicking on resize handle
+                const resizeHandle = this.getResizeHandle(clickedAnnotation, pos.x, pos.y);
+                if (resizeHandle) {
+                    this.startResize(clickedAnnotation, resizeHandle, pos.x, pos.y);
+                    return;
+                }
+                
+                // Start dragging
+                this.startDrag(clickedAnnotation, pos.x, pos.y);
+                return;
+            }
+        }
+        
+        // Default drawing behavior (only if not in global edit mode)
+        if (!this.globalEditMode) {
+            this.startDrawing(e);
+        }
     }
 
     handleMouseMove(e) {
@@ -379,6 +425,24 @@ class AnnotationTool {
         } else {
             console.log('Annotation not found!');
         }
+    }
+
+    setEditingAnnotation(id) {
+        this.editingAnnotation = id;
+        
+        // If in global edit mode, don't populate form automatically
+        if (!this.globalEditMode) {
+            this.selectedAnnotation = id;
+            const annotation = this.findAnnotationById(id);
+            if (annotation) {
+                // Call the full edit method to populate the form
+                this.editAnnotation(id);
+                return;
+            }
+        }
+        
+        // Just set the editing state for dragging/resizing
+        this.draw();
     }
 
     findAnnotationById(id) {
@@ -759,16 +823,28 @@ class AnnotationTool {
     drawAnnotations() {
         // Draw sections
         this.annotations.sections.forEach(section => {
-            this.drawRect(section.boundingBox, 'section-box', section.id === this.selectedAnnotation);
+            const isSelected = section.id === this.selectedAnnotation;
+            const isEditing = section.id === this.editingAnnotation;
+            const isGlobalEditHighlight = this.globalEditMode && !isEditing;
+            
+            this.drawRect(section.boundingBox, 'section-box', isSelected, isEditing, isGlobalEditHighlight);
         });
         
         // Draw labels
         this.annotations.labels.forEach(label => {
-            this.drawRect(label.boundingBox, 'label-box', label.id === this.selectedAnnotation);
+            const isSelected = label.id === this.selectedAnnotation;
+            const isEditing = label.id === this.editingAnnotation;
+            const isGlobalEditHighlight = this.globalEditMode && !isEditing;
+            
+            this.drawRect(label.boundingBox, 'label-box', isSelected, isEditing, isGlobalEditHighlight);
         });
         
         // Draw inputs
         this.annotations.inputs.forEach(input => {
+            const isSelected = input.id === this.selectedAnnotation;
+            const isEditing = input.id === this.editingAnnotation;
+            const isGlobalEditHighlight = this.globalEditMode && !isEditing;
+            
             const isArabic = input.lang === 'ar';
             const isEnglish = input.lang === 'en';
             let className = 'input-box';
@@ -779,7 +855,7 @@ class AnnotationTool {
                 className += '-english';
             }
             
-            this.drawRect(input.position, className, input.id === this.selectedAnnotation);
+            this.drawRect(input.position, className, isSelected, isEditing, isGlobalEditHighlight);
         });
         
         // Add editing indicator and resize handles
@@ -831,7 +907,7 @@ class AnnotationTool {
         });
     }
 
-    drawRect(bbox, className, isSelected) {
+    drawRect(bbox, className, isSelected, isEditing, isGlobalEditHighlight) {
         const styles = {
             'section-box': { stroke: '#ff6b35', fill: 'rgba(255, 107, 53, 0.1)', width: 3 },
             'label-box': { stroke: '#4ecdc4', fill: 'rgba(78, 205, 196, 0.1)', width: 2 },
@@ -841,9 +917,23 @@ class AnnotationTool {
         };
         
         const style = styles[className] || styles['input-box'];
-        this.ctx.strokeStyle = style.stroke;
+        
+        // Set stroke color based on state
+        if (isEditing) {
+            this.ctx.strokeStyle = '#ff0000'; // Red for currently editing
+            this.ctx.lineWidth = style.width + 2;
+        } else if (isGlobalEditHighlight) {
+            this.ctx.strokeStyle = this.lightenColor(style.stroke, 0.3); // Lighter color for global edit mode
+            this.ctx.lineWidth = style.width + 1;
+        } else if (isSelected) {
+            this.ctx.strokeStyle = style.stroke;
+            this.ctx.lineWidth = style.width + 2;
+        } else {
+            this.ctx.strokeStyle = style.stroke;
+            this.ctx.lineWidth = style.width;
+        }
+        
         this.ctx.fillStyle = style.fill;
-        this.ctx.lineWidth = isSelected ? style.width + 2 : style.width;
         this.ctx.setLineDash([]);
         
         const x = bbox[0][0];
@@ -861,6 +951,20 @@ class AnnotationTool {
             this.ctx.font = '12px Arial';
             this.ctx.fillText(indicator, x + 2, y + 14);
         }
+    }
+
+    lightenColor(color, amount) {
+        // Simple color lightening function
+        const usePound = color[0] === '#';
+        const col = usePound ? color.slice(1) : color;
+        const num = parseInt(col, 16);
+        let r = (num >> 16) + amount * 255;
+        let g = (num >> 8 & 0x00FF) + amount * 255;
+        let b = (num & 0x0000FF) + amount * 255;
+        r = r > 255 ? 255 : r < 0 ? 0 : r;
+        g = g > 255 ? 255 : g < 0 ? 0 : g;
+        b = b > 255 ? 255 : b < 0 ? 0 : b;
+        return (usePound ? '#' : '') + (g | (b << 8) | (r << 16)).toString(16).padStart(6, '0');
     }
 
     updateAnnotationsList() {

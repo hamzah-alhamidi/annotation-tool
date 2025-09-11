@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>UI Annotation Tool</title>
     <link rel="stylesheet" href="style.css">
+    <!-- Direct TIFF.js library - specifically designed for scanned TIFF images -->
+    <script src="https://cdn.jsdelivr.net/npm/tiff.js@1.0.0/tiff.min.js"></script>
 </head>
 <body>
     <div class="container">
         <header>
             <h1>UI Annotation Tool</h1>
             <div class="controls">
-                <input type="file" id="imageInput" accept="image/*">
+                <input type="file" id="imageInput" accept="image/*,.tif,.tiff">
                 <input type="file" id="jsonInput" accept=".json">
                 <input type="text" id="formType" placeholder="Form Type" value="current bank account agreement for individuals - english">
                 <input type="number" id="pageNumber" placeholder="Page Number" value="1" min="1">

@@ -90,6 +90,25 @@ class AnnotationTool {
     loadImage(file) {
         if (!file) return;
         
+        // Check file size (max 100MB)
+        const maxSize = 100 * 1024 * 1024;
+        if (file.size > maxSize) {
+            alert('File is too large. Please use a file smaller than 100MB.');
+            return;
+        }
+        
+        const fileName = file.name.toLowerCase();
+        const isTiff = fileName.endsWith('.tif') || fileName.endsWith('.tiff');
+        
+        if (isTiff) {
+            console.log('Loading TIFF file:', file.name);
+            this.loadTiffFile(file);
+        } else {
+            this.loadRegularImage(file);
+        }
+    }
+
+    loadRegularImage(file) {
         const reader = new FileReader();
         reader.onload = (e) => {
             this.backgroundImage.onload = () => {
@@ -100,6 +119,118 @@ class AnnotationTool {
             this.backgroundImage.src = e.target.result;
         };
         reader.readAsDataURL(file);
+    }
+
+    loadTiffFile(file) {
+        console.log('Loading TIFF file with tiff.js:', file.name);
+        
+        // Show loading indicator
+        const loadingMessage = `Loading ${file.name}... Please wait, scanned TIFFs may take a moment.`;
+        alert(loadingMessage);
+        
+        // Use tiff.js to load the TIFF file
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                if (typeof Tiff === 'undefined') {
+                    throw new Error('TIFF library not available');
+                }
+                
+                // Create a new Tiff instance with the ArrayBuffer
+                const tiff = new Tiff({ buffer: e.target.result });
+                console.log('TIFF loaded, width:', tiff.width(), 'height:', tiff.height());
+                
+                // Get the first image
+                const canvas = tiff.toCanvas();
+                if (!canvas) {
+                    throw new Error('Failed to convert TIFF to canvas');
+                }
+                
+                // Convert to PNG for the annotator
+                const dataUrl = canvas.toDataURL('image/png');
+                this.loadTiffImage(dataUrl);
+                
+            } catch (error) {
+                console.error('TIFF processing error:', error);
+                this.handleTiffError(file, error);
+            }
+        };
+        
+        reader.onerror = (error) => {
+            console.error('Error reading file:', error);
+            this.handleTiffError(file, error);
+        };
+        
+        // Read the file as an ArrayBuffer
+        reader.readAsArrayBuffer(file);
+    }
+    
+    loadTiffImage(dataUrl) {
+        this.backgroundImage.onload = () => {
+            this.canvas.width = this.backgroundImage.naturalWidth;
+            this.canvas.height = this.backgroundImage.naturalHeight;
+            this.updateCanvas();
+            console.log('TIFF loaded successfully!');
+        };
+        
+        this.backgroundImage.onerror = () => {
+            console.error('Failed to load processed image');
+            alert('Failed to display the processed TIFF image.');
+        };
+        
+        this.backgroundImage.src = dataUrl;
+    }
+    
+    handleTiffError(file, error) {
+        console.error('TIFF processing failed:', error);
+        
+        // Try direct loading as fallback
+        this.tryDirectLoading(file)
+            .catch(() => {
+                // If all fails, show error
+                this.showTiffError(file, error);
+            });
+    }
+    
+    tryDirectLoading(file) {
+        return new Promise((resolve, reject) => {
+            console.log('Trying direct file loading...');
+            
+            const url = URL.createObjectURL(file);
+            this.backgroundImage.onload = () => {
+                URL.revokeObjectURL(url);
+                this.canvas.width = this.backgroundImage.naturalWidth;
+                this.canvas.height = this.backgroundImage.naturalHeight;
+                this.updateCanvas();
+                console.log('Direct loading successful');
+                resolve();
+            };
+            
+            this.backgroundImage.onerror = () => {
+                URL.revokeObjectURL(url);
+                console.error('Direct loading failed');
+                reject(new Error('Direct loading failed'));
+            };
+            
+            this.backgroundImage.src = url;
+        });
+    }
+    
+    showTiffError(file, error) {
+        const message = `Unable to load TIFF file: ${file.name}
+
+Error: ${error ? error.message : 'Unknown error'}
+
+Possible solutions:
+1. Convert the TIFF file to PNG or JPG format
+2. Try a different TIFF file
+3. Check if the file is corrupted
+4. Some TIFF compression formats are not supported in browsers
+
+The annotation tool works best with PNG, JPG, GIF, and WebP formats.`;
+
+        alert(message);
+        console.error('All TIFF loading methods failed for file:', file.name);
     }
 
     importJSON(file) {

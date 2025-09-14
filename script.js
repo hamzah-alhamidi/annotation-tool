@@ -244,44 +244,163 @@ class AnnotationTool {
     importJSON(file) {
         if (!file) return;
         
+        // Validate file type
+        if (!file.name.toLowerCase().endsWith('.json')) {
+            this.showStatusMessage('Please select a valid JSON file', 'error');
+            return;
+        }
+        
         const reader = new FileReader();
         reader.onload = (e) => {
             try {
                 const jsonData = JSON.parse(e.target.result);
+                
+                // Validate JSON structure
+                if (!this.validateJSONStructure(jsonData)) {
+                    this.showStatusMessage('Invalid JSON format. Please check the file structure.', 'error');
+                    return;
+                }
+                
                 this.loadFromJSON(jsonData);
             } catch (error) {
-                alert('Error reading JSON file: ' + error.message);
+                console.error('JSON Import Error:', error);
+                this.showStatusMessage('Error reading JSON file: Invalid format', 'error');
             }
         };
+        
+        reader.onerror = () => {
+            this.showStatusMessage('Error reading file. Please try again.', 'error');
+        };
+        
         reader.readAsText(file);
+    }
+
+    validateJSONStructure(jsonData) {
+        // Check if it's an object
+        if (typeof jsonData !== 'object' || jsonData === null) {
+            return false;
+        }
+        
+        // Check for required fields
+        const requiredFields = ['templateName', 'documentLanguage', 'numberOfPages'];
+        for (const field of requiredFields) {
+            if (!(field in jsonData)) {
+                console.warn(`Missing required field: ${field}`);
+                // Allow missing fields but log warning
+            }
+        }
+        
+        // Validate inputs array if present
+        if (jsonData.inputs) {
+            if (!Array.isArray(jsonData.inputs)) {
+                return false;
+            }
+            
+            // Validate each input
+            for (const input of jsonData.inputs) {
+                if (!input.name || !input.position) {
+                    console.warn('Invalid input structure:', input);
+                    return false;
+                }
+                
+                // Validate position structure - support both formats
+                if (Array.isArray(input.position)) {
+                    // Array format: [[x1, y1], [x2, y2]] - this is the expected format
+                    if (input.position.length !== 2 || 
+                        !Array.isArray(input.position[0]) || 
+                        !Array.isArray(input.position[1]) ||
+                        input.position[0].length !== 2 || 
+                        input.position[1].length !== 2 ||
+                        typeof input.position[0][0] !== 'number' ||
+                        typeof input.position[0][1] !== 'number' ||
+                        typeof input.position[1][0] !== 'number' ||
+                        typeof input.position[1][1] !== 'number') {
+                        console.warn('Invalid array position structure:', input.position);
+                        return false;
+                    }
+                } else if (typeof input.position === 'object' && input.position !== null) {
+                    // Object format: {x, y, width, height} - legacy support
+                    if (typeof input.position.x !== 'number' || 
+                        typeof input.position.y !== 'number' || 
+                        typeof input.position.width !== 'number' || 
+                        typeof input.position.height !== 'number') {
+                        console.warn('Invalid object position structure:', input.position);
+                        return false;
+                    }
+                } else {
+                    console.warn('Invalid position structure:', input.position);
+                    return false;
+                }
+            }
+        }
+        
+        return true;
     }
 
     loadFromJSON(jsonData) {
         // Clear existing annotations
         this.annotations = { inputs: [] };
         
-        // Set form properties
-        document.getElementById('templateName').value = jsonData.templateName || '';
-        document.getElementById('documentLanguage').value = jsonData.documentLanguage || 'eng';
-        document.getElementById('numberOfPages').value = jsonData.numberOfPages || 1;
+        // Set sidebar form properties (updated field IDs)
+        document.getElementById('sidebarTemplateName').value = jsonData.templateName || '';
+        document.getElementById('sidebarDocumentLanguage').value = jsonData.documentLanguage || 'eng';
+        document.getElementById('sidebarNumberOfPages').value = jsonData.numberOfPages || 1;
+        
+        // Update internal project setup object
+        this.projectSetup = {
+            templateName: jsonData.templateName || '',
+            documentLanguage: jsonData.documentLanguage || 'eng',
+            numberOfPages: jsonData.numberOfPages || 1
+        };
         
         // Process inputs
         if (jsonData.inputs) {
             jsonData.inputs.forEach(input => {
+                let position = input.position;
+                
+                // Convert object format to array format if needed
+                if (typeof position === 'object' && !Array.isArray(position) && position !== null) {
+                    // Convert {x, y, width, height} to [[x, y], [x+width, y+height]]
+                    position = [
+                        [position.x, position.y],
+                        [position.x + position.width, position.y + position.height]
+                    ];
+                }
+                
                 const inputAnnotation = {
                     id: this.generateId(),
                     name: input.name,
                     type: input.type || 'text',
                     lang: input.lang || 'eng',
-                    position: input.position
+                    position: position
                 };
                 this.annotations.inputs.push(inputAnnotation);
             });
         }
         
+        // If we have annotations, automatically go to step 2
+        if (jsonData.inputs && jsonData.inputs.length > 0) {
+            this.currentStep = 2;
+            this.showStep2();
+        } else {
+            // Stay on step 1 if no annotations
+            this.currentStep = 1;
+            this.showStep1();
+        }
+        
         this.updateCanvas();
         this.updateAnnotationsList();
         this.clearEditMode();
+        
+        // Show success message
+        const message = `Successfully imported ${jsonData.inputs ? jsonData.inputs.length : 0} annotations`;
+        this.showStatusMessage(message, 'success');
+        
+        // Clear file input to allow re-importing the same file
+        const fileInput = document.getElementById('jsonInput');
+        if (fileInput) {
+            fileInput.value = '';
+        }
     }
 
 
@@ -519,11 +638,23 @@ class AnnotationTool {
         console.log('Edit mode activated for:', id);
     }
 
-    showStatusMessage(message) {
+    showStatusMessage(message, type = 'info') {
         const statusDiv = document.getElementById('statusMessage');
         if (statusDiv) {
             statusDiv.textContent = message;
             statusDiv.style.display = 'block';
+            
+            // Remove existing type classes
+            statusDiv.classList.remove('success', 'error', 'info');
+            // Add new type class
+            statusDiv.classList.add(type);
+            
+            // Auto-hide success messages after 3 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    this.hideStatusMessage();
+                }, 3000);
+            }
         }
     }
 

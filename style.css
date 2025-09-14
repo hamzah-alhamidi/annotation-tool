@@ -774,6 +774,22 @@ input:checked + .slider:before {
     backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.2);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    transition: all 0.3s ease;
+}
+
+.status-message.success {
+    background: linear-gradient(135deg, rgba(72, 187, 120, 0.95) 0%, rgba(56, 178, 172, 0.95) 100%);
+    border-color: rgba(72, 187, 120, 0.3);
+}
+
+.status-message.error {
+    background: linear-gradient(135deg, rgba(245, 101, 101, 0.95) 0%, rgba(229, 62, 62, 0.95) 100%);
+    border-color: rgba(245, 101, 101, 0.3);
+}
+
+.status-message.info {
+    background: linear-gradient(135deg, rgba(66, 153, 225, 0.95) 0%, rgba(49, 130, 206, 0.95) 100%);
+    border-color: rgba(66, 153, 225, 0.3);
 }
 
 #annotationCanvas {

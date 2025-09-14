@@ -1,30 +1,10 @@
 {
   "formType": "current bank account agreement for individuals - english",
   "pageNumber": 1,
-  "boundingBox": [
-    [
-      153.9999542421928,
-      598.6666225065525
-    ],
-    [
-      2327.199781901393,
-      1049.9999575256516
-    ]
-  ],
   "fields": [
     {
       "section": "personal information",
       "label": "full name in arabic",
-      "boundingBox": [
-        [
-          157.99995384634263,
-          662.9999844283894
-        ],
-        [
-          462.99992366276615,
-          709.9999811611319
-        ]
-      ],
       "inputs": [
         {
           "name": "first name",
@@ -95,16 +75,6 @@
     {
       "section": "personal information",
       "label": "full name in english",
-      "boundingBox": [
-        [
-          154.99995414323027,
-          715.9999807440353
-        ],
-        [
-          462.99992366276615,
-          766.9999771987132
-        ]
-      ],
       "inputs": [
         {
           "name": "first name",
@@ -175,16 +145,6 @@
     {
       "section": "personal information",
       "label": "gender",
-      "boundingBox": [
-        [
-          154.99995414323027,
-          774.9999766425842
-        ],
-        [
-          285.9999411791368,
-          823.9999732362944
-        ]
-      ],
       "inputs": [
         {
           "name": "male",
@@ -223,16 +183,6 @@
     {
       "section": "personal information",
       "label": "nationality",
-      "boundingBox": [
-        [
-          156.99995394530518,
-          830.9999727496815
-        ],
-        [
-          326.99993712167236,
-          880.9999692738756
-        ]
-      ],
       "inputs": [
         {
           "name": "nationality",
@@ -255,16 +205,6 @@
     {
       "section": "personal information",
       "label": "date of birth",
-      "boundingBox": [
-        [
-          157.99995384634263,
-          884.9999689958112
-        ],
-        [
-          345.999935241384,
-          930.9999657980698
-        ]
-      ],
       "inputs": [
         {
           "name": "date ah",
@@ -303,16 +243,6 @@
     {
       "section": "personal information",
       "label": "place of birth",
-      "boundingBox": [
-        [
-          154.99995414323027,
-          944.9999648248441
-        ],
-        [
-          368.9999329652454,
-          989.9999616966188
-        ]
-      ],
       "inputs": [
         {
           "name": "city",
@@ -335,16 +265,6 @@
     {
       "section": "personal information",
       "label": "education level",
-      "boundingBox": [
-        [
-          157.99995384634263,
-          999.9999610014576
-        ],
-        [
-          426.99992722541776,
-          1049.9999575256516
-        ]
-      ],
       "inputs": [
         {
           "name": "elementary",

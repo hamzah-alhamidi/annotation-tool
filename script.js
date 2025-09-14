@@ -980,23 +980,10 @@ class AnnotationTool {
             return;
         }
         
-        // Calculate overall bounding box
-        const allBoxes = this.annotations.inputs.map(i => i.position);
-        
-        let overallBbox = [[0, 0], [0, 0]];
-        if (allBoxes.length > 0) {
-            const minX = Math.min(...allBoxes.map(b => b[0][0]));
-            const minY = Math.min(...allBoxes.map(b => b[0][1]));
-            const maxX = Math.max(...allBoxes.map(b => b[1][0]));
-            const maxY = Math.max(...allBoxes.map(b => b[1][1]));
-            overallBbox = [[minX, minY], [maxX, maxY]];
-        }
-        
         const output = {
             templateName: templateName,
             documentLanguage: documentLanguage,
             numberOfPages: numberOfPages,
-            boundingBox: overallBbox,
             inputs: this.annotations.inputs.map(input => ({
                 name: input.name,
                 type: input.type,

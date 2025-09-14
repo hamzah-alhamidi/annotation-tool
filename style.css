@@ -35,7 +35,19 @@ h1 {
     flex-wrap: wrap;
 }
 
-.controls input, .controls button {
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.form-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+}
+
+.controls input, .controls select, .controls button {
     padding: 8px 12px;
     border: 1px solid #ddd;
     border-radius: 4px;
@@ -68,28 +80,7 @@ h1 {
     overflow-y: auto;
 }
 
-.mode-selector {
-    display: flex;
-    border-bottom: 1px solid #e0e0e0;
-}
 
-.mode-btn {
-    flex: 1;
-    padding: 12px;
-    border: none;
-    background: #f8f8f8;
-    cursor: pointer;
-    transition: background-color 0.3s;
-}
-
-.mode-btn.active {
-    background: #007acc;
-    color: white;
-}
-
-.mode-btn:hover:not(.active) {
-    background: #e8e8e8;
-}
 
 .edit-mode-toggle {
     display: flex;

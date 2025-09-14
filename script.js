@@ -1,31 +1,20 @@
 class AnnotationTool {
-    toggleGlobalEditMode() {
-        this.globalEditMode = !this.globalEditMode;
-        if (this.globalEditMode) this.editingAnnotation = null;
-        this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
-        this.draw();
-    }
-
-    constructor(canvasId) {
+    constructor() {
         this.canvas = document.getElementById('annotationCanvas');
         this.ctx = this.canvas.getContext('2d');
         this.backgroundImage = document.getElementById('backgroundImage');
         
-        this.currentMode = 'section';
         this.isDrawing = false;
         this.startX = 0;
         this.startY = 0;
-        this.currentRect = null;
         
         this.annotations = {
-            sections: [],
-            labels: [],
             inputs: []
         };
         
         this.selectedAnnotation = null;
         this.editingAnnotation = null;
-        this.globalEditMode = false; // New global edit mode
+        this.globalEditMode = false;
         
         // Drag and resize functionality
         this.isDragging = false;
@@ -40,6 +29,13 @@ class AnnotationTool {
         this.updateCanvas();
     }
 
+    toggleGlobalEditMode() {
+        this.globalEditMode = !this.globalEditMode;
+        if (this.globalEditMode) this.editingAnnotation = null;
+        this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
+        this.updateCanvas();
+    }
+
     setupEventListeners() {
         // Image upload
         document.getElementById('imageInput').addEventListener('change', (e) => {
@@ -49,13 +45,6 @@ class AnnotationTool {
         // JSON import
         document.getElementById('jsonInput').addEventListener('change', (e) => {
             this.importJSON(e.target.files[0]);
-        });
-
-        // Mode selection
-        document.querySelectorAll('.mode-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                this.setMode(e.target.id.replace('Mode', ''));
-            });
         });
 
         // Canvas events
@@ -68,8 +57,6 @@ class AnnotationTool {
         document.getElementById('clearBtn').addEventListener('click', () => this.clearAll());
 
         // Edit buttons
-        document.getElementById('editSectionBtn').addEventListener('click', () => this.updateAnnotation());
-        document.getElementById('editLabelBtn').addEventListener('click', () => this.updateAnnotation());
         document.getElementById('editInputBtn').addEventListener('click', () => this.updateAnnotation());
         document.getElementById('cancelEditBtn').addEventListener('click', () => this.clearEditMode());
 
@@ -200,89 +187,33 @@ class AnnotationTool {
 
     loadFromJSON(jsonData) {
         // Clear existing annotations
-        this.annotations = { sections: [], labels: [], inputs: [] };
+        this.annotations = { inputs: [] };
         
         // Set form properties
-        document.getElementById('formType').value = jsonData.formType || '';
-        document.getElementById('pageNumber').value = jsonData.pageNumber || 1;
+        document.getElementById('templateName').value = jsonData.templateName || '';
+        document.getElementById('documentLanguage').value = jsonData.documentLanguage || 'eng';
+        document.getElementById('numberOfPages').value = jsonData.numberOfPages || 1;
         
-        // Process fields and recreate the hierarchical structure
-        if (jsonData.fields) {
-            const sectionMap = new Map();
-            const labelMap = new Map();
-            
-            jsonData.fields.forEach(field => {
-                // Create or find section
-                let section = Array.from(sectionMap.values()).find(s => s.name === field.section);
-                if (!section) {
-                    // Use section coordinates if available, otherwise default
-                    const sectionBoundingBox = field.sectionBoundingBox || [[0, 0], [100, 100]];
-                    
-                    section = {
-                        id: this.generateId(),
-                        name: field.section,
-                        boundingBox: sectionBoundingBox
-                    };
-                    this.annotations.sections.push(section);
-                    sectionMap.set(section.name, section);
-                }
-                
-                // Create label
-                const label = {
+        // Process inputs
+        if (jsonData.inputs) {
+            jsonData.inputs.forEach(input => {
+                const inputAnnotation = {
                     id: this.generateId(),
-                    parentSectionId: section.id,
-                    text: field.label,
-                    boundingBox: field.boundingBox
+                    name: input.name,
+                    type: input.type || 'text',
+                    lang: input.lang || 'eng',
+                    position: input.position
                 };
-                this.annotations.labels.push(label);
-                labelMap.set(field.label, label);
-                
-                // Create inputs
-                if (field.inputs) {
-                    field.inputs.forEach(input => {
-                        const inputAnnotation = {
-                            id: this.generateId(),
-                            parentLabelId: label.id,
-                            name: input.name,
-                            type: input.type || 'text',
-                            lang: input.lang || null, // Add language support
-                            value: input.value,
-                            position: input.position
-                        };
-                        this.annotations.inputs.push(inputAnnotation);
-                    });
-                }
+                this.annotations.inputs.push(inputAnnotation);
             });
         }
         
         this.updateCanvas();
         this.updateAnnotationsList();
-        this.updateDropdowns();
         this.clearEditMode();
     }
 
-    setMode(mode) {
-        // Don't clear edit mode if we're switching to edit a different type
-        const wasEditing = this.editingAnnotation;
-        
-        this.currentMode = mode;
-        
-        // Only clear edit mode if not currently editing
-        if (!wasEditing) {
-            this.clearEditMode();
-        }
-        
-        // Update active button
-        document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
-        document.getElementById(mode + 'Mode').classList.add('active');
-        
-        // Update active panel
-        document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
-        document.getElementById(mode + 'Panel').classList.add('active');
-        
-        // Update cursor
-        this.canvas.style.cursor = 'crosshair';
-    }
+
 
     getMousePos(e) {
         const rect = this.canvas.getBoundingClientRect();
@@ -421,66 +352,29 @@ class AnnotationTool {
 
     createAnnotation(bbox) {
         if (this.editingAnnotation) {
-            // This should not happen anymore since we handle it in stopDrawing
             return;
         }
 
-        switch (this.currentMode) {
-            case 'section':
-                const sectionName = document.getElementById('sectionName').value.trim();
-                if (!sectionName) {
-                    alert('Please enter a section name');
-                    return;
-                }
-                this.annotations.sections.push({
-                    id: this.generateId(),
-                    name: sectionName,
-                    boundingBox: bbox
-                });
-                document.getElementById('sectionName').value = '';
-                break;
-                
-            case 'label':
-                const parentSection = document.getElementById('parentSection').value;
-                const labelText = document.getElementById('labelText').value.trim();
-                if (!parentSection || !labelText) {
-                    alert('Please select a parent section and enter label text');
-                    return;
-                }
-                this.annotations.labels.push({
-                    id: this.generateId(),
-                    parentSectionId: parentSection,
-                    text: labelText,
-                    boundingBox: bbox
-                });
-                document.getElementById('labelText').value = '';
-                break;
-                
-            case 'input':
-                const parentLabel = document.getElementById('parentLabel').value;
-                const inputName = document.getElementById('inputName').value.trim();
-                const inputType = document.getElementById('inputType').value;
-                const inputLang = document.getElementById('inputLang').value;
-                const inputValue = document.getElementById('inputValue').value.trim();
-                if (!parentLabel || !inputName) {
-                    alert('Please select a parent label and enter input name');
-                    return;
-                }
-                this.annotations.inputs.push({
-                    id: this.generateId(),
-                    parentLabelId: parentLabel,
-                    name: inputName,
-                    type: inputType,
-                    lang: inputLang || null,
-                    value: inputValue || null,
-                    position: bbox
-                });
-                document.getElementById('inputName').value = '';
-                document.getElementById('inputType').value = 'text';
-                document.getElementById('inputLang').value = '';
-                document.getElementById('inputValue').value = '';
-                break;
+        const inputName = document.getElementById('inputName').value.trim();
+        const inputType = document.getElementById('inputType').value;
+        const inputLang = document.getElementById('inputLang').value;
+        
+        if (!inputName) {
+            alert('Please enter input name');
+            return;
         }
+        
+        this.annotations.inputs.push({
+            id: this.generateId(),
+            name: inputName,
+            type: inputType,
+            lang: inputLang,
+            position: bbox
+        });
+        
+        document.getElementById('inputName').value = '';
+        document.getElementById('inputType').value = 'text';
+        document.getElementById('inputLang').value = 'eng';
     }
 
     updateAnnotationBoundingBox(bbox) {
@@ -493,13 +387,7 @@ class AnnotationTool {
         const annotation = this.findAnnotationById(this.editingAnnotation);
         if (annotation) {
             console.log('Found annotation:', annotation);
-            if (annotation.boundingBox) {
-                console.log('Updating boundingBox from:', annotation.boundingBox, 'to:', bbox);
-                annotation.boundingBox = bbox;
-            } else if (annotation.position) {
-                console.log('Updating position from:', annotation.position, 'to:', bbox);
-                annotation.position = bbox;
-            }
+            annotation.position = bbox;
             this.updateCanvas();
             this.updateAnnotationsList();
             this.clearEditMode();
@@ -523,12 +411,11 @@ class AnnotationTool {
         }
         
         // Just set the editing state for dragging/resizing
-        this.draw();
+        this.updateCanvas();
     }
 
     findAnnotationById(id) {
-        return [...this.annotations.sections, ...this.annotations.labels, ...this.annotations.inputs]
-            .find(item => item.id === id);
+        return this.annotations.inputs.find(item => item.id === id);
     }
 
     editAnnotation(id) {
@@ -538,48 +425,35 @@ class AnnotationTool {
         this.editingAnnotation = id;
         this.selectedAnnotation = id;
         
-        // Determine annotation type and switch to appropriate mode
-        let mode;
-        if (this.annotations.sections.find(s => s.id === id)) {
-            mode = 'section';
-            document.getElementById('sectionName').value = annotation.name;
-            document.getElementById('editSectionBtn').style.display = 'block';
-            document.getElementById('cancelEditBtn').style.display = 'block';
-        } else if (this.annotations.labels.find(l => l.id === id)) {
-            mode = 'label';
-            document.getElementById('parentSection').value = annotation.parentSectionId;
-            document.getElementById('labelText').value = annotation.text;
-            document.getElementById('editLabelBtn').style.display = 'block';
-        } else if (this.annotations.inputs.find(i => i.id === id)) {
-            mode = 'input';
-            document.getElementById('parentLabel').value = annotation.parentLabelId;
-            document.getElementById('inputName').value = annotation.name;
-            document.getElementById('inputType').value = annotation.type || 'text';
-            document.getElementById('inputLang').value = annotation.lang || '';
-            document.getElementById('inputValue').value = annotation.value || '';
-            document.getElementById('editInputBtn').style.display = 'block';
-        }
+        document.getElementById('inputName').value = annotation.name;
+        document.getElementById('inputType').value = annotation.type || 'text';
+        document.getElementById('inputLang').value = annotation.lang || 'eng';
+        document.getElementById('editInputBtn').style.display = 'block';
+        document.getElementById('cancelEditBtn').style.display = 'block';
         
-        this.setMode(mode);
         this.canvas.style.cursor = 'crosshair';
         this.updateCanvas();
         this.updateAnnotationsList();
         
         // Show edit status
-        this.showStatusMessage(`Editing ${type}: ${annotation.name || annotation.text}. Drag to move, drag corners/edges to resize, or click Update.`);
+        this.showStatusMessage(`Editing input: ${annotation.name}. Drag to move, drag corners/edges to resize, or click Update.`);
         
-        console.log('Edit mode activated for:', id, 'Type:', mode);
+        console.log('Edit mode activated for:', id);
     }
 
     showStatusMessage(message) {
         const statusDiv = document.getElementById('statusMessage');
-        statusDiv.textContent = message;
-        statusDiv.style.display = 'block';
+        if (statusDiv) {
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+        }
     }
 
     hideStatusMessage() {
         const statusDiv = document.getElementById('statusMessage');
-        statusDiv.style.display = 'none';
+        if (statusDiv) {
+            statusDiv.style.display = 'none';
+        }
     }
 
     updateAnnotation() {
@@ -588,41 +462,20 @@ class AnnotationTool {
         const annotation = this.findAnnotationById(this.editingAnnotation);
         if (!annotation) return;
 
-        if (this.annotations.sections.find(s => s.id === this.editingAnnotation)) {
-            const newName = document.getElementById('sectionName').value.trim();
-            if (newName) {
-                annotation.name = newName;
-                document.getElementById('sectionName').value = '';
-            }
-        } else if (this.annotations.labels.find(l => l.id === this.editingAnnotation)) {
-            const newText = document.getElementById('labelText').value.trim();
-            const newParentSection = document.getElementById('parentSection').value;
-            if (newText && newParentSection) {
-                annotation.text = newText;
-                annotation.parentSectionId = newParentSection;
-                document.getElementById('labelText').value = '';
-            }
-        } else if (this.annotations.inputs.find(i => i.id === this.editingAnnotation)) {
-            const newName = document.getElementById('inputName').value.trim();
-            const newType = document.getElementById('inputType').value;
-            const newLang = document.getElementById('inputLang').value;
-            const newValue = document.getElementById('inputValue').value.trim();
-            const newParentLabel = document.getElementById('parentLabel').value;
-            if (newName && newParentLabel) {
-                annotation.name = newName;
-                annotation.type = newType;
-                annotation.lang = newLang || null;
-                annotation.value = newValue || null;
-                annotation.parentLabelId = newParentLabel;
-                document.getElementById('inputName').value = '';
-                document.getElementById('inputType').value = 'text';
-                document.getElementById('inputLang').value = '';
-                document.getElementById('inputValue').value = '';
-            }
+        const newName = document.getElementById('inputName').value.trim();
+        const newType = document.getElementById('inputType').value;
+        const newLang = document.getElementById('inputLang').value;
+        
+        if (newName) {
+            annotation.name = newName;
+            annotation.type = newType;
+            annotation.lang = newLang;
+            document.getElementById('inputName').value = '';
+            document.getElementById('inputType').value = 'text';
+            document.getElementById('inputLang').value = 'eng';
         }
 
         this.updateAnnotationsList();
-        this.updateDropdowns();
         this.clearEditMode();
     }
 
@@ -637,22 +490,13 @@ class AnnotationTool {
         this.resizeHandle = null;
         this.originalBbox = null;
         
-        document.getElementById('editSectionBtn').style.display = 'none';
-        document.getElementById('editLabelBtn').style.display = 'none';
         document.getElementById('editInputBtn').style.display = 'none';
         document.getElementById('cancelEditBtn').style.display = 'none';
         
         // Clear form fields
-        document.getElementById('sectionName').value = '';
-        document.getElementById('labelText').value = '';
         document.getElementById('inputName').value = '';
         document.getElementById('inputType').value = 'text';
-        document.getElementById('inputLang').value = '';
-        document.getElementById('inputValue').value = '';
-        
-        // Reset parent dropdowns to default
-        document.getElementById('parentSection').value = '';
-        document.getElementById('parentLabel').value = '';
+        document.getElementById('inputLang').value = 'eng';
         
         // Update visual state
         document.querySelectorAll('.annotation-item').forEach(item => {
@@ -671,11 +515,7 @@ class AnnotationTool {
 
     getAnnotationAtPoint(x, y) {
         // Check all annotations to see if point is inside any
-        const allAnnotations = [
-            ...this.annotations.sections.map(s => ({...s, type: 'section', bbox: s.boundingBox})),
-            ...this.annotations.labels.map(l => ({...l, type: 'label', bbox: l.boundingBox})),
-            ...this.annotations.inputs.map(i => ({...i, type: 'input', bbox: i.position}))
-        ];
+        const allAnnotations = this.annotations.inputs.map(i => ({...i, type: 'input', bbox: i.position}));
         
         // Check from top to bottom (reverse order for proper layering)
         for (let i = allAnnotations.length - 1; i >= 0; i--) {
@@ -815,17 +655,8 @@ class AnnotationTool {
 
     updateAnnotationBbox(annotation, newBbox) {
         // Find and update the actual annotation object
-        let target = null;
-        if (annotation.type === 'section') {
-            target = this.annotations.sections.find(s => s.id === annotation.id);
-            if (target) target.boundingBox = newBbox;
-        } else if (annotation.type === 'label') {
-            target = this.annotations.labels.find(l => l.id === annotation.id);
-            if (target) target.boundingBox = newBbox;
-        } else if (annotation.type === 'input') {
-            target = this.annotations.inputs.find(i => i.id === annotation.id);
-            if (target) target.position = newBbox;
-        }
+        const target = this.annotations.inputs.find(i => i.id === annotation.id);
+        if (target) target.position = newBbox;
         
         // Update the annotation object for immediate feedback
         annotation.bbox = newBbox;
@@ -883,10 +714,10 @@ class AnnotationTool {
 
     getLangDisplayName(lang) {
         const langMap = {
-            'en': 'EN',
-            'ar': 'عر'
+            'eng': 'EN',
+            'ara': 'عر'
         };
-        return langMap[lang] || '';
+        return langMap[lang] || 'EN';
     }
 
     updateCanvas() {
@@ -902,32 +733,14 @@ class AnnotationTool {
     }
 
     drawAnnotations() {
-        // Draw sections
-        this.annotations.sections.forEach(section => {
-            const isSelected = section.id === this.selectedAnnotation;
-            const isEditing = section.id === this.editingAnnotation;
-            const isGlobalEditHighlight = this.globalEditMode && !isEditing;
-            
-            this.drawRect(section.boundingBox, 'section-box', isSelected, isEditing, isGlobalEditHighlight);
-        });
-        
-        // Draw labels
-        this.annotations.labels.forEach(label => {
-            const isSelected = label.id === this.selectedAnnotation;
-            const isEditing = label.id === this.editingAnnotation;
-            const isGlobalEditHighlight = this.globalEditMode && !isEditing;
-            
-            this.drawRect(label.boundingBox, 'label-box', isSelected, isEditing, isGlobalEditHighlight);
-        });
-        
         // Draw inputs
         this.annotations.inputs.forEach(input => {
             const isSelected = input.id === this.selectedAnnotation;
             const isEditing = input.id === this.editingAnnotation;
             const isGlobalEditHighlight = this.globalEditMode && !isEditing;
             
-            const isArabic = input.lang === 'ar';
-            const isEnglish = input.lang === 'en';
+            const isArabic = input.lang === 'ara';
+            const isEnglish = input.lang === 'eng';
             let className = 'input-box';
             
             if (isArabic) {
@@ -943,7 +756,7 @@ class AnnotationTool {
         if (this.editingAnnotation) {
             const editingAnnotation = this.findAnnotationById(this.editingAnnotation);
             if (editingAnnotation) {
-                const bbox = editingAnnotation.boundingBox || editingAnnotation.position;
+                const bbox = editingAnnotation.position;
                 this.drawEditingIndicator(bbox);
                 this.drawResizeHandles(bbox);
             }
@@ -1052,40 +865,20 @@ class AnnotationTool {
         const container = document.getElementById('annotationsList');
         container.innerHTML = '';
         
-        // Add sections
-        this.annotations.sections.forEach(section => {
-            const item = this.createAnnotationListItem('Section', section.name, section.boundingBox, section.id);
-            if (this.editingAnnotation === section.id) {
-                item.classList.add('editing');
-            }
-            container.appendChild(item);
-        });
-        
-        // Add labels
-        this.annotations.labels.forEach(label => {
-            const section = this.annotations.sections.find(s => s.id === label.parentSectionId);
-            const item = this.createAnnotationListItem('Label', `${label.text} (${section?.name || 'Unknown'})`, label.boundingBox, label.id);
-            if (this.editingAnnotation === label.id) {
-                item.classList.add('editing');
-            }
-            container.appendChild(item);
-        });
-        
         // Add inputs
         this.annotations.inputs.forEach(input => {
-            const label = this.annotations.labels.find(l => l.id === input.parentLabelId);
             const typeDisplay = this.getTypeDisplayName(input.type || 'text');
-            const langDisplay = input.lang ? ` (${this.getLangDisplayName(input.lang)})` : '';
-            const displayName = `${input.name} (${typeDisplay}${langDisplay}) - ${label?.text || 'Unknown'}`;
+            const langDisplay = this.getLangDisplayName(input.lang);
+            const displayName = `${input.name} (${typeDisplay} ${langDisplay})`;
             const item = this.createAnnotationListItem('Input', displayName, input.position, input.id);
             if (this.editingAnnotation === input.id) {
                 item.classList.add('editing');
             }
             
             // Add language-specific styling
-            if (input.lang === 'ar') {
+            if (input.lang === 'ara') {
                 item.querySelector('.type').classList.add('arabic');
-            } else if (input.lang === 'en') {
+            } else if (input.lang === 'eng') {
                 item.querySelector('.type').classList.add('english');
             }
             
@@ -1146,10 +939,8 @@ class AnnotationTool {
     }
 
     deleteAnnotation(id) {
-        // Remove from all arrays
-        this.annotations.sections = this.annotations.sections.filter(s => s.id !== id);
-        this.annotations.labels = this.annotations.labels.filter(l => l.id !== id && l.parentSectionId !== id);
-        this.annotations.inputs = this.annotations.inputs.filter(i => i.id !== id && this.annotations.labels.some(l => l.id === i.parentLabelId));
+        // Remove from inputs array
+        this.annotations.inputs = this.annotations.inputs.filter(i => i.id !== id);
         
         if (this.selectedAnnotation === id) {
             this.selectedAnnotation = null;
@@ -1157,41 +948,28 @@ class AnnotationTool {
         
         this.updateCanvas();
         this.updateAnnotationsList();
-        this.updateDropdowns();
     }
 
-    updateDropdowns() {
-        // Update parent section dropdown
-        const sectionSelect = document.getElementById('parentSection');
-        sectionSelect.innerHTML = '<option value="">Select parent section</option>';
-        this.annotations.sections.forEach(section => {
-            const option = document.createElement('option');
-            option.value = section.id;
-            option.textContent = section.name;
-            sectionSelect.appendChild(option);
-        });
-        
-        // Update parent label dropdown
-        const labelSelect = document.getElementById('parentLabel');
-        labelSelect.innerHTML = '<option value="">Select parent label</option>';
-        this.annotations.labels.forEach(label => {
-            const option = document.createElement('option');
-            option.value = label.id;
-            option.textContent = label.text;
-            labelSelect.appendChild(option);
-        });
-    }
+
 
     exportJSON() {
-        const formType = document.getElementById('formType').value;
-        const pageNumber = parseInt(document.getElementById('pageNumber').value) || 1;
+        const templateName = document.getElementById('templateName').value.trim();
+        const documentLanguage = document.getElementById('documentLanguage').value;
+        const numberOfPages = parseInt(document.getElementById('numberOfPages').value) || 0;
+        
+        // Validate required fields
+        if (!templateName) {
+            alert('Please enter a template name before exporting.');
+            return;
+        }
+        
+        if (!numberOfPages || numberOfPages < 1) {
+            alert('Please enter a valid number of pages before exporting.');
+            return;
+        }
         
         // Calculate overall bounding box
-        const allBoxes = [
-            ...this.annotations.sections.map(s => s.boundingBox),
-            ...this.annotations.labels.map(l => l.boundingBox),
-            ...this.annotations.inputs.map(i => i.position)
-        ];
+        const allBoxes = this.annotations.inputs.map(i => i.position);
         
         let overallBbox = [[0, 0], [0, 0]];
         if (allBoxes.length > 0) {
@@ -1202,38 +980,17 @@ class AnnotationTool {
             overallBbox = [[minX, minY], [maxX, maxY]];
         }
         
-        // Build fields array
-        const fields = [];
-        
-        this.annotations.sections.forEach(section => {
-            const sectionLabels = this.annotations.labels.filter(l => l.parentSectionId === section.id);
-            
-            sectionLabels.forEach(label => {
-                const labelInputs = this.annotations.inputs.filter(i => i.parentLabelId === label.id);
-                
-                const field = {
-                    section: section.name,
-                    sectionBoundingBox: section.boundingBox, // Preserve section coordinates
-                    label: label.text,
-                    boundingBox: label.boundingBox,
-                    inputs: labelInputs.map(input => ({
-                        name: input.name,
-                        type: input.type,
-                        lang: input.lang,
-                        position: input.position,
-                        value: input.value
-                    }))
-                };
-                
-                fields.push(field);
-            });
-        });
-        
         const output = {
-            formType: formType,
-            pageNumber: pageNumber,
+            templateName: templateName,
+            documentLanguage: documentLanguage,
+            numberOfPages: numberOfPages,
             boundingBox: overallBbox,
-            fields: fields
+            inputs: this.annotations.inputs.map(input => ({
+                name: input.name,
+                type: input.type,
+                lang: input.lang,
+                position: input.position
+            }))
         };
         
         // Download JSON file
@@ -1248,12 +1005,11 @@ class AnnotationTool {
 
     clearAll() {
         if (confirm('Are you sure you want to clear all annotations?')) {
-            this.annotations = { sections: [], labels: [], inputs: [] };
+            this.annotations = { inputs: [] };
             this.selectedAnnotation = null;
             this.clearEditMode();
             this.updateCanvas();
             this.updateAnnotationsList();
-            this.updateDropdowns();
         }
     }
 }

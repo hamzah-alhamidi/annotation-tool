@@ -15,8 +15,21 @@
             <div class="controls">
                 <input type="file" id="imageInput" accept="image/*,.tif,.tiff">
                 <input type="file" id="jsonInput" accept=".json">
-                <input type="text" id="formType" placeholder="Form Type" value="current bank account agreement for individuals - english">
-                <input type="number" id="pageNumber" placeholder="Page Number" value="1" min="1">
+                <div class="form-group">
+                    <label for="templateName">Template Name:</label>
+                    <input type="text" id="templateName" placeholder="Enter template name">
+                </div>
+                <div class="form-group">
+                    <label for="documentLanguage">Document Language:</label>
+                    <select id="documentLanguage">
+                        <option value="eng">English</option>
+                        <option value="ara">Arabic</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="numberOfPages">Number of Pages:</label>
+                    <input type="number" id="numberOfPages" placeholder="1" value="1" min="1">
+                </div>
                 <button id="exportBtn">Export JSON</button>
                 <button id="clearBtn">Clear All</button>
             </div>
@@ -24,12 +37,6 @@
 
         <div class="main-content">
             <div class="sidebar">
-                <div class="mode-selector">
-                    <button id="sectionMode" class="mode-btn active">Section</button>
-                    <button id="labelMode" class="mode-btn">Label</button>
-                    <button id="inputMode" class="mode-btn">Input</button>
-                </div>
-
                 <div class="edit-mode-toggle">
                     <label class="toggle-switch">
                         <input type="checkbox" id="editModeToggle">
@@ -39,28 +46,9 @@
                 </div>
 
                 <div class="properties-panel">
-                    <div id="sectionPanel" class="panel active">
-                        <h3>Section Properties</h3>
-                        <input type="text" id="sectionName" placeholder="Section name">
-                        <button id="editSectionBtn" class="edit-btn" style="display:none;">Update Section</button>
-                        <button id="cancelEditBtn" class="cancel-btn" style="display:none;">Cancel Edit</button>
-                    </div>
-
-                    <div id="labelPanel" class="panel">
-                        <h3>Label Properties</h3>
-                        <select id="parentSection">
-                            <option value="">Select parent section</option>
-                        </select>
-                        <input type="text" id="labelText" placeholder="Label text">
-                        <button id="editLabelBtn" class="edit-btn" style="display:none;">Update Label</button>
-                    </div>
-
-                    <div id="inputPanel" class="panel">
+                    <div id="inputPanel" class="panel active">
                         <h3>Input Properties</h3>
-                        <select id="parentLabel">
-                            <option value="">Select parent label</option>
-                        </select>
-                        <input type="text" id="inputName" placeholder="Input name">
+                        <input type="text" id="inputName" placeholder="Input name" required>
                         <select id="inputType">
                             <option value="text">Text</option>
                             <option value="number">Number</option>
@@ -78,13 +66,12 @@
                             <option value="name">Name</option>
                             <option value="signature">Signature</option>
                         </select>
-                        <select id="inputLang">
-                            <option value="">Language (optional)</option>
-                            <option value="en">English</option>
-                            <option value="ar">Arabic</option>
+                        <select id="inputLang" required>
+                            <option value="eng" selected>English</option>
+                            <option value="ara">Arabic</option>
                         </select>
-                        <input type="text" id="inputValue" placeholder="Input value (optional)">
                         <button id="editInputBtn" class="edit-btn" style="display:none;">Update Input</button>
+                        <button id="cancelEditBtn" class="cancel-btn" style="display:none;">Cancel Edit</button>
                     </div>
                 </div>
 

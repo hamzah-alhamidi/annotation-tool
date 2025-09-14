@@ -25,15 +25,82 @@ class AnnotationTool {
         this.resizeHandle = null;
         this.originalBbox = null;
         
+        // Step management
+        this.currentStep = 1; // 1 = setup, 2 = annotation
+        this.projectSetup = {
+            templateName: '',
+            documentLanguage: 'eng',
+            numberOfPages: 1
+        };
+        
         this.setupEventListeners();
+        this.updateCanvas();
+        this.initializeStepManagement();
+    }
+
+    toggleGlobalEditMode(isEnabled) {
+        this.globalEditMode = isEnabled !== undefined ? isEnabled : !this.globalEditMode;
+        if (!this.globalEditMode) {
+            // Clear all editing states when edit mode is disabled
+            this.clearEditMode();
+        }
+        this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
         this.updateCanvas();
     }
 
-    toggleGlobalEditMode() {
-        this.globalEditMode = !this.globalEditMode;
-        if (this.globalEditMode) this.editingAnnotation = null;
-        this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
-        this.updateCanvas();
+    // Step Management Methods
+    initializeStepManagement() {
+        this.currentStep = 1;
+        this.showStep1();
+    }
+
+    validateStep1() {
+        const templateName = document.getElementById('sidebarTemplateName').value.trim();
+        const documentLanguage = document.getElementById('sidebarDocumentLanguage').value;
+        const numberOfPages = document.getElementById('sidebarNumberOfPages').value;
+
+        if (!templateName) {
+            alert('Please enter a template name');
+            return false;
+        }
+
+        if (!numberOfPages || numberOfPages < 1) {
+            alert('Please enter a valid number of pages');
+            return false;
+        }
+
+        return true;
+    }
+
+    goToStep2() {
+        if (!this.validateStep1()) {
+            return;
+        }
+
+        // Save the setup data
+        this.projectSetup.templateName = document.getElementById('sidebarTemplateName').value.trim();
+        this.projectSetup.documentLanguage = document.getElementById('sidebarDocumentLanguage').value;
+        this.projectSetup.numberOfPages = parseInt(document.getElementById('sidebarNumberOfPages').value);
+
+        this.currentStep = 2;
+        this.showStep2();
+    }
+
+    goToStep1() {
+        this.currentStep = 1;
+        this.showStep1();
+    }
+
+    showStep1() {
+        document.getElementById('setupPanel').style.display = 'block';
+        document.getElementById('editModePanel').style.display = 'none';
+        document.getElementById('propertiesPanel').style.display = 'none';
+    }
+
+    showStep2() {
+        document.getElementById('setupPanel').style.display = 'none';
+        document.getElementById('editModePanel').style.display = 'block';
+        document.getElementById('propertiesPanel').style.display = 'block';
     }
 
     setupEventListeners() {
@@ -64,6 +131,10 @@ class AnnotationTool {
         document.getElementById('editModeToggle').addEventListener('change', (e) => {
             this.toggleGlobalEditMode(e.target.checked);
         });
+
+        // Step management buttons
+        document.getElementById('nextStepBtn').addEventListener('click', () => this.goToStep2());
+        document.getElementById('backToSetupBtn').addEventListener('click', () => this.goToStep1());
     }
 
     loadImage(file) {
@@ -248,7 +319,8 @@ class AnnotationTool {
         }
         
         // Check if we're in individual edit mode and clicking on the edited annotation
-        if (this.editingAnnotation && !this.globalEditMode) {
+        // Individual edit mode only works when global edit mode is also enabled
+        if (this.editingAnnotation && this.globalEditMode) {
             const clickedAnnotation = this.getAnnotationAtPoint(pos.x, pos.y);
             
             if (clickedAnnotation && clickedAnnotation.id === this.editingAnnotation) {
@@ -675,8 +747,15 @@ class AnnotationTool {
     }
 
     updateCursor(x, y) {
-        if (!this.editingAnnotation) {
+        // If edit mode is disabled, always show crosshair for drawing
+        if (!this.globalEditMode && !this.editingAnnotation) {
             this.canvas.style.cursor = 'crosshair';
+            return;
+        }
+        
+        // If no individual editing annotation, show appropriate cursor
+        if (!this.editingAnnotation) {
+            this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
             return;
         }
         
@@ -696,10 +775,10 @@ class AnnotationTool {
                     this.canvas.style.cursor = 'move';
                 }
             } else {
-                this.canvas.style.cursor = 'crosshair';
+                this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
             }
         } else {
-            this.canvas.style.cursor = 'crosshair';
+            this.canvas.style.cursor = this.globalEditMode ? 'pointer' : 'crosshair';
         }
     }
 
@@ -965,13 +1044,24 @@ class AnnotationTool {
 
 
     exportJSON() {
-        const templateName = document.getElementById('templateName').value.trim();
-        const documentLanguage = document.getElementById('documentLanguage').value;
-        const numberOfPages = parseInt(document.getElementById('numberOfPages').value) || 0;
+        // Use projectSetup data if available, otherwise use sidebar inputs
+        let templateName, documentLanguage, numberOfPages;
+        
+        if (this.currentStep === 2) {
+            // Step 2: Use saved projectSetup data
+            templateName = this.projectSetup.templateName;
+            documentLanguage = this.projectSetup.documentLanguage;
+            numberOfPages = this.projectSetup.numberOfPages;
+        } else {
+            // Step 1: Get data from sidebar inputs
+            templateName = document.getElementById('sidebarTemplateName').value.trim();
+            documentLanguage = document.getElementById('sidebarDocumentLanguage').value;
+            numberOfPages = parseInt(document.getElementById('sidebarNumberOfPages').value) || 0;
+        }
         
         // Validate required fields
         if (!templateName) {
-            alert('Please enter a template name before exporting.');
+            alert('Please complete the project setup before exporting.');
             return;
         }
         

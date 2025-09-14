@@ -15,21 +15,6 @@
             <div class="controls">
                 <input type="file" id="imageInput" accept="image/*,.tif,.tiff">
                 <input type="file" id="jsonInput" accept=".json">
-                <div class="form-group">
-                    <label for="templateName">Template Name:</label>
-                    <input type="text" id="templateName" placeholder="Enter template name">
-                </div>
-                <div class="form-group">
-                    <label for="documentLanguage">Document Language:</label>
-                    <select id="documentLanguage">
-                        <option value="eng">English</option>
-                        <option value="ara">Arabic</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="numberOfPages">Number of Pages:</label>
-                    <input type="number" id="numberOfPages" placeholder="1" value="1" min="1">
-                </div>
                 <button id="exportBtn">Export JSON</button>
                 <button id="clearBtn">Clear All</button>
             </div>
@@ -37,15 +22,47 @@
 
         <div class="main-content">
             <div class="sidebar">
-                <div class="edit-mode-toggle">
-                    <label class="toggle-switch">
-                        <input type="checkbox" id="editModeToggle">
-                        <span class="slider"></span>
-                    </label>
-                    <span class="toggle-label">Edit Mode</span>
+                <!-- Setup Panel - Step 1 -->
+                <div id="setupPanel" class="setup-panel">
+                    <h3>Project Setup</h3>
+                    <div class="setup-form">
+                        <div class="input-group">
+                            <label for="sidebarTemplateName">Template Name</label>
+                            <input type="text" id="sidebarTemplateName" placeholder="Enter template name" required>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label for="sidebarDocumentLanguage">Document Language</label>
+                            <select id="sidebarDocumentLanguage" required>
+                                <option value="eng">English</option>
+                                <option value="ara">Arabic</option>
+                            </select>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label for="sidebarNumberOfPages">Number of Pages</label>
+                            <input type="number" id="sidebarNumberOfPages" placeholder="1" value="1" min="1" required>
+                        </div>
+                        
+                        <button id="nextStepBtn" class="next-btn">Next Step</button>
+                    </div>
                 </div>
 
-                <div class="properties-panel">
+                <!-- Edit Mode Panel - Step 2 -->
+                <div id="editModePanel" class="edit-mode-panel" style="display: none;">
+                    <div class="edit-mode-header">
+                        <div class="edit-mode-toggle">
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="editModeToggle">
+                                <span class="slider"></span>
+                            </label>
+                            <span class="toggle-label">Edit Mode</span>
+                        </div>
+                        <button id="backToSetupBtn" class="back-btn">← Back to Setup</button>
+                    </div>
+                </div>
+
+                <div class="properties-panel" id="propertiesPanel" style="display: none;">
                     <div id="inputPanel" class="panel active">
                         <h3>Input Properties</h3>
                         

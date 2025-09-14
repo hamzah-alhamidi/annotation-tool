@@ -437,11 +437,11 @@ class AnnotationTool {
             }
         }
         
-        // Check if we're in individual edit mode and clicking on the edited annotation
-        // Individual edit mode only works when global edit mode is also enabled
-        if (this.editingAnnotation && this.globalEditMode) {
+        // Check if we're in individual edit mode (editingAnnotation is set)
+        if (this.editingAnnotation) {
             const clickedAnnotation = this.getAnnotationAtPoint(pos.x, pos.y);
             
+            // If clicking on the annotation being edited, handle move/resize
             if (clickedAnnotation && clickedAnnotation.id === this.editingAnnotation) {
                 // Check if clicking on resize handle
                 const resizeHandle = this.getResizeHandle(clickedAnnotation, pos.x, pos.y);
@@ -453,11 +453,15 @@ class AnnotationTool {
                 // Start dragging
                 this.startDrag(clickedAnnotation, pos.x, pos.y);
                 return;
+            } else {
+                // If clicking outside the annotation being edited, start redrawing it
+                this.startDrawing(e);
+                return;
             }
         }
         
-        // Default drawing behavior (only if not in global edit mode)
-        if (!this.globalEditMode) {
+        // Default drawing behavior (only if not in edit mode and not in global edit mode)
+        if (!this.globalEditMode && !this.editingAnnotation) {
             this.startDrawing(e);
         }
     }

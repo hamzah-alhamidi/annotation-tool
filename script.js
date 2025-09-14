@@ -431,6 +431,12 @@ class AnnotationTool {
         document.getElementById('editInputBtn').style.display = 'block';
         document.getElementById('cancelEditBtn').style.display = 'block';
         
+        // Activate button group with animation
+        const buttonGroup = document.querySelector('.button-group');
+        if (buttonGroup) {
+            buttonGroup.classList.add('active');
+        }
+        
         this.canvas.style.cursor = 'crosshair';
         this.updateCanvas();
         this.updateAnnotationsList();
@@ -492,6 +498,12 @@ class AnnotationTool {
         
         document.getElementById('editInputBtn').style.display = 'none';
         document.getElementById('cancelEditBtn').style.display = 'none';
+        
+        // Deactivate button group with animation
+        const buttonGroup = document.querySelector('.button-group');
+        if (buttonGroup) {
+            buttonGroup.classList.remove('active');
+        }
         
         // Clear form fields
         document.getElementById('inputName').value = '';

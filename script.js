@@ -1178,7 +1178,7 @@ class AnnotationTool {
 
 
 
-    exportJSON() {
+    async exportJSON() {
         // Use projectSetup data if available, otherwise use sidebar inputs
         let templateName, documentLanguage, numberOfPages;
         
@@ -1217,7 +1217,48 @@ class AnnotationTool {
             }))
         };
         
-        // Download JSON file
+        try {
+            // Show loading message
+            this.showStatusMessage('Exporting data...', 'info');
+            
+            // Send data to FastAPI server
+            const response = await fetch('http://localhost:8001/export', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(output)
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                this.showStatusMessage(`✓ ${result.message}`, 'success');
+                console.log('Export successful:', result);
+            } else {
+                throw new Error(result.message || 'Export failed');
+            }
+            
+        } catch (error) {
+            console.error('Export error:', error);
+            this.showStatusMessage(`✗ Export failed: ${error.message}`, 'error');
+            
+            // Fallback to client-side download if API is not available
+            if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+                const confirmed = confirm('API server is not available. Would you like to download the JSON file instead?');
+                if (confirmed) {
+                    this.downloadJSONFallback(output);
+                }
+            }
+        }
+    }
+    
+    downloadJSONFallback(output) {
+        // Fallback method to download JSON file client-side
         const blob = new Blob([JSON.stringify(output, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1225,6 +1266,7 @@ class AnnotationTool {
         a.download = `annotation_${Date.now()}.json`;
         a.click();
         URL.revokeObjectURL(url);
+        this.showStatusMessage('✓ JSON file downloaded locally', 'success');
     }
 
     clearAll() {
